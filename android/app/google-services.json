@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "667249461726",
+    "project_id": "health-vest-app",
+    "storage_bucket": "health-vest-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:667249461726:android:93b8da93aa58c12a9e754f",
+        "android_client_info": {
+          "package_name": "com.example.health_vest_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC91YfxpPA7CJNbwxYaJdH1MWxcK02dgT8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ========================================
+    // HELPER FUNCTIONS
+    // ========================================
+    
+    // Check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Check if user is the owner of the document/data
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+    
+    // Admin access is reserved for custom-claim based operators only.
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.admin == true;
+    }
+    
+    // Get the current user's UID
+    function getCurrentUid() {
+      return request.auth.uid;
+    }
+    
+    // ========================================
+    // USERS COLLECTION - User Profiles
+    // ========================================
+    match /users/{userId} {
+      // Only authenticated users can read their own profile
+      allow read: if isAuthenticated() && isOwner(userId);
+      
+      // Only authenticated users can create their own profile
+      allow create: if isAuthenticated() && 
+                      isOwner(userId) &&
+                      request.resource.data.uid == userId &&
+                      request.resource.data.email == request.auth.token.email;
+      
+      // Only users can update their own profile
+      allow update: if isAuthenticated() && isOwner(userId);
+      
+      // Users cannot delete their own profiles (for audit trail)
+      allow delete: if false;
+      
+      // ========================================
+      // HEALTH RECORDS - Nested sub-collection
+      // ========================================
+      match /healthRecords/{recordId} {
+        // Only owner can read their health records
+        allow read: if isAuthenticated() && isOwner(userId);
+        
+        // Only owner can create health records for themselves
+        allow create: if isAuthenticated() && 
+                        isOwner(userId) &&
+                        request.resource.data.userId == userId &&
+                        request.resource.data.timestamp != null &&
+                        request.resource.data.heartRate != null &&
+                        request.resource.data.spo2 != null;
+        
+        // Only owner can update their health records
+        allow update: if isAuthenticated() && isOwner(userId);
+        
+        // Only owner can delete their health records
+        allow delete: if isAuthenticated() && isOwner(userId);
+      }
+      
+      // ========================================
+      // ACTIVITY LOGS - Nested sub-collection
+      // ========================================
+      match /activities/{activityId} {
+        // Only owner can read their activity logs
+        allow read: if isAuthenticated() && isOwner(userId);
+        
+        // Only owner can create activities for themselves
+        allow create: if isAuthenticated() && 
+                        isOwner(userId) &&
+                        request.resource.data.userId == userId &&
+                        request.resource.data.type in ['login', 'logout', 'signup', 'data_sync', 'error', 'action'] &&
+                        request.resource.data.timestamp != null;
+        
+        // Activities should not be updated (immutable logs)
+        allow update: if false;
+        
+        // Activities should not be deleted (immutable audit trail)
+        allow delete: if false;
+      }
+    }
+    
+    // ========================================
+    // GLOBAL LOGS COLLECTION (for admins)
+    // ========================================
+    match /logs/{logId} {
+      // Global logs are reserved for admin/security workflows only.
+      allow read: if isAdmin();
+      
+      // Only admins can create global logs
+      allow create: if isAdmin() &&
+                      request.resource.data.timestamp != null;
+      
+      // Logs should not be updated (immutable)
+      allow update: if false;
+      
+      // Logs should not be deleted (immutable audit trail)
+      allow delete: if false;
+    }
+    
+    // ========================================
+    // DENY ALL OTHER ACCESS
+    // ========================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
